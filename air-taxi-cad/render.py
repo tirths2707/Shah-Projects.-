@@ -5,8 +5,9 @@ import pyvista as pv
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import a1_airframe as A
 
-FINE = {"fuselage", "canopy", "wing", "vtail", "nacelles", "nozzle_lip", "light_strip"}
+FINE = {"fuselage", "belly_trim", "canopy", "wing", "vtail", "nacelles", "nozzle_lip", "light_strip"}
 GLASS_OPACITY = 0.55
+FACETED = {"fuselage", "belly_trim", "canopy", "nacelles", "motor_pods", "boom_graphic", "light_strip"}
 
 
 def meshes(parts):
@@ -24,7 +25,7 @@ def meshes(parts):
 
 def add_parts(p, M, discs=()):
     for name, m in M:
-        kw = dict(color=A.COLORS[name], smooth_shading=True, specular=0.35,
+        kw = dict(color=A.COLORS[name], smooth_shading=name not in FACETED, specular=0.35,
                   specular_power=25, ambient=0.15, diffuse=0.85)
         if name == "canopy":
             kw.update(opacity=GLASS_OPACITY, specular=1.0, specular_power=60)
@@ -41,10 +42,10 @@ def discs(stowed):
     out = []
     for y0 in A.P["boom_y"]:
         for s in (1, -1):
-            z = A.nacelle_zc(s * y0) + A.P["nac_h"] / 2 + A.P["mast_h"]
-            for x in A.P["rotor_x"]:
-                out.append(pv.Disc(center=(x, s * y0, z), inner=0.0,
-                                   outer=A.P["rotor_d"] / 2, normal=(0, 0, 1), c_res=72))
+            for z in A.rotor_planes(s * y0):
+                for x in A.P["rotor_x"]:
+                    out.append(pv.Disc(center=(x, s * y0, z), inner=0.0,
+                                       outer=A.P["rotor_d"] / 2, normal=(0, 0, 1), c_res=72))
     return out
 
 
@@ -72,8 +73,8 @@ os.makedirs(A.OUT, exist_ok=True)
 for tag, stowed in (("hover", False), ("cruise", True)):
     M = meshes(A.build(stowed))
     D = discs(stowed)
-    label = ("HOVER / LANDING  rotors deployed, gear down" if not stowed
-             else "CRUISE  rotors folded into booms under covers, gear up")
+    label = ("HOVER / LANDING  16 coaxial propellers turning, legs down" if not stowed
+             else "CRUISE  lift propellers stopped in line with booms, legs folded")
 
     # hero shot
     p = pv.Plotter(off_screen=True, window_size=(2200, 1240))
@@ -84,10 +85,10 @@ for tag, stowed in (("hover", False), ("cruise", True)):
     p.camera_position = [(-6.0, -8.6, 4.4) if not stowed else (-6.2, -8.4, 3.4),
                          (3.3, 0, 1.25), (0, 0, 1)]
     p.camera.view_angle = 30
-    p.add_text("A1  autonomous air taxi  |  concept v2", font_size=16, color="white",
+    p.add_text("A1  autonomous air taxi  |  concept v3", font_size=16, color="white",
                position="upper_left")
     p.add_text(label, font_size=11, color="#7fd6ff", position="lower_left")
-    out = os.path.join(A.OUT, f"A1_v2_{tag}_hero.png")
+    out = os.path.join(A.OUT, f"A1_v3_{tag}_hero.png")
     p.screenshot(out); p.close(); print(out)
 
     # 4-view sheet
@@ -105,5 +106,5 @@ for tag, stowed in (("hover", False), ("cruise", True)):
             p.camera.view_angle = 30
     p.subplot(0, 0)
     p.add_text(label, font_size=9, color="#7fd6ff", position="lower_left")
-    out = os.path.join(A.OUT, f"A1_v2_{tag}_views.png")
+    out = os.path.join(A.OUT, f"A1_v3_{tag}_views.png")
     p.screenshot(out); p.close(); print(out)
